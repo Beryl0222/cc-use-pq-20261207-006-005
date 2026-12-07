@@ -56,7 +56,7 @@ function readDispatch(desk:Desk,raw:unknown):Dispatch{
   return sheet;
 }
 
-export function receive(desk:Desk,rawSheet:unknown,rawReturn:unknown){
+export function receive(desk:Desk,rawSheet:unknown,rawReturn:unknown,rawHolds:unknown=undefined){
   const sheet=readDispatch(desk,rawSheet);
   const form=fields(rawReturn,['ticket','fingerprint','reviewer','answers']);
   requireValue(form.ticket===sheet.ticket&&form.fingerprint===sheet.fingerprint,'return-binding','回单不属于此核对单');
@@ -71,7 +71,7 @@ export function receive(desk:Desk,rawSheet:unknown,rawReturn:unknown){
       note:label(line.note,'核对说明',700)
     };
   }),r=>r.assertion);
-  const next=reviewed(desk,rows);
+  const next=reviewed(desk,rows,rawHolds);
   const seen=new Set(rows.map(r=>r.assertion));
   return {desk:next,receipt:{ticket:sheet.ticket,accepted:rows.length,added:next.reviews.length-desk.reviews.length,
     pending:sheet.rows.filter(r=>!seen.has(r.assertion)).map(r=>r.assertion)}};

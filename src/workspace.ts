@@ -1,4 +1,4 @@
-import {prepare,readDesk,reviewQueue,reviewed} from './review/desk.js';
+import {holdQueue,prepare,readDesk,reviewQueue,reviewed} from './review/desk.js';
 import {dispatch,receive} from './review/package.js';
 import {auditScene,compareScope,impact,readiness} from './review/impact.js';
 import {publication} from './edition/publish.js';
@@ -18,6 +18,7 @@ import {regression} from './quality/regression.js';
 
 import {concordance} from './library/concordance.js';
 import {releaseRegister,releaseHistory} from './edition/register.js';
+import {tips,tipsDiff,tipsHistory} from './edition/tips.js';
 
 import {reconcile} from './review/reconcile.js';
 
@@ -26,6 +27,8 @@ export const table={
   import:{args:['作品'],use:([raw])=>prepare(raw)},
   queue:{args:['台账','筛选'],use:([desk,search])=>reviewQueue(readDesk(desk),search)},
   review:{args:['台账','核对决定'],use:([desk,decisions])=>reviewed(readDesk(desk),decisions)},
+  hold:{args:['台账','暂扣决定'],use:([desk,holds])=>reviewed(readDesk(desk),[],holds)},
+  'hold-queue':{args:['台账','暂扣筛选'],use:([desk,query])=>holdQueue(readDesk(desk),query)},
   dispatch:{args:['台账','核对清单'],use:([desk,query])=>dispatch(readDesk(desk),query)},
   receive:{args:['台账','核对单','回单'],use:([desk,form,replies])=>receive(readDesk(desk),form,replies)},
   publish:{args:['台账','交付计划'],use:([desk,query])=>publication(readDesk(desk),query)},
@@ -48,6 +51,9 @@ export const table={
   brief:{args:['台账','审阅简报条件'],use:([desk,query])=>briefing(readDesk(desk),query)},
   broadcast:{args:['台账','播出计划'],use:([desk,query])=>broadcast(readDesk(desk),query)},
   'cast-diff':{args:['旧台账','新台账','旧播出计划','新播出计划'],use:([before,after,oldPlan,newPlan])=>castDiff(readDesk(before),readDesk(after),oldPlan,newPlan)},
+  tips:{args:['台账','播出版计划'],use:([desk,plan])=>tips(readDesk(desk),plan)},
+  'tips-diff':{args:['旧台账','旧计划','新台账','新计划'],use:([before,oldPlan,after,newPlan])=>tipsDiff(readDesk(before),oldPlan,readDesk(after),newPlan)},
+  'tips-history':{args:['多版计划'],use:([query])=>tipsHistory(query)},
   regression:{args:['旧台账','新台账','旧人工标注','新人工标注','标注对应关系'],
     use:([before,after,first,second,policy])=>regression(readDesk(before),readDesk(after),first,second,policy)},
   concordance:{args:['台账','引证反查'],use:([desk,query])=>concordance(readDesk(desk),query)},

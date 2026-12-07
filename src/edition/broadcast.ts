@@ -3,11 +3,12 @@ import {digest} from '../fingerprint.js';
 import {distinct,fields,integer,label,ref,requireValue,vector} from '../value.js';
 import {publication} from './publish.js';
 
-type Place={slot:string;scene:string;from:number;through:number;start:number};
+export type Place={slot:string;scene:string;from:number;through:number;start:number};
 type Cut=ReturnType<typeof publication>;
+type Broadcast=ReturnType<typeof broadcast>;
 type Cue=Cut['chapters'][number]['cues'][number];
 
-function readSlot(raw:unknown):Place{
+export function readSlot(raw:unknown):Place{
   const row=fields(raw,['id','scene','from','through','start']);
   const from=integer(row.from,0,86399999,'原场景起点');
   return {
@@ -20,18 +21,24 @@ function readSlot(raw:unknown):Place{
 }
 
 function cueIn(slot:Place,cue:Cue){
-  return slot.from<=cue.at&&cue.ends<=slot.through;
+  return slot.from<cue.ends&&cue.at<slot.through;
 }
 function shift(slot:Place,cue:Cue){
+  const start=Math.max(cue.at,slot.from);
+  const stop=Math.min(cue.ends,slot.through);
+  const partial=start!==cue.at||stop!==cue.ends;
   return {
     slot:slot.slot,
     scene:slot.scene,
     cue:cue.cue,
-    at:cue.at-slot.from+slot.start,
-    ends:cue.ends-slot.from+slot.start,
+    at:start-slot.from+slot.start,
+    ends:stop-slot.from+slot.start,
     label:cue.label,
     text:cue.text,
     sourceAt:cue.at,
+    sourceEnds:cue.ends,
+    played:[start,stop],
+    partial,
     claimIds:cue.claims.map(claim=>claim.id)
   };
 }
@@ -41,11 +48,6 @@ function transformSlot(desk:Desk,slot:Place,source:Cut){
   requireValue(scene?.style==='drama','cast-style','播出时间表只能使用戏剧情景');
   const section=source.chapters.find(v=>v.scene===slot.scene)!;
   requireValue(slot.through<=scene.cues.at(-1)!.ends,'cast-range','取材超过场景末尾');
-  for (const cue of scene.cues){
-    const {from,through}=slot;
-    requireValue(!(cue.at<from&&from<cue.ends)&&!(cue.at<through&&through<cue.ends),
-      'cast-cut','播出片段边界切开了完整字幕');
-  }
   const rows=section.cues.filter(cue=>cueIn(slot,cue)).map(cue=>shift(slot,cue));
   return {slot:slot.slot,scene:slot.scene,position:[slot.start,slot.start+slot.through-slot.from],rows};
 }
@@ -71,6 +73,10 @@ export function broadcast(desk:Desk,raw:unknown){
 function key(row:ReturnType<typeof shift>){
   return row.slot+'/'+row.scene+'/'+row.cue;
 }
+function part(row:ReturnType<typeof shift>){
+  return {at:row.at,ends:row.ends,sourceAt:row.sourceAt,sourceEnds:row.sourceEnds,
+    played:row.played,partial:row.partial};
+}
 export function castDiff(before:Desk,after:Desk,oldPlan:unknown,newPlan:unknown){
   requireValue(before.work.id===after.work.id,'cast-work','播出版对照需来自同一作品');
   const oldCut=broadcast(before,oldPlan);
@@ -88,12 +94,16 @@ export function castDiff(before:Desk,after:Desk,oldPlan:unknown,newPlan:unknown)
     const rewrite=row.text!==next.text;
     if (movement||rewrite){
       changed.push({address,action:'changed',movement,rewrite,old:[row.at,row.ends],
-        current:[next.at,next.ends],before:row.text,after:next.text});
+        current:[next.at,next.ends],before:row.text,after:next.text,
+        clipped:row.partial||next.partial,source:{before:part(row),after:part(next)}});
     }
   }
   for (const [address,row] of newRows){
     if (!oldRows.has(address)) changed.push({address,action:'added',text:row.text,current:[row.at,row.ends]});
   }
-  return {work:before.work.id,before:oldCut.fingerprint,after:newCut.fingerprint,changed,
+  return {...castDiffBody(oldCut,newCut),changed};
+}
+function castDiffBody(oldCut:Broadcast,newCut:Broadcast){
+  return {work:oldCut.work,before:oldCut.fingerprint,after:newCut.fingerprint,
     duration:{before:oldCut.duration,after:newCut.duration}};
 }

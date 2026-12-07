@@ -112,6 +112,13 @@ export interface Review {
   fingerprint:string;
   note:string;
 }
+export interface Hold {
+  id:string;
+  claim:string;
+  reviewer:string;
+  note:string;
+  released:boolean;
+}
 export interface Desk {
   schema:1;
   work:Work;
@@ -119,6 +126,7 @@ export interface Desk {
   alerts:Alert[];
   fingerprint:string;
   reviews:Review[];
+  holds:Hold[];
 }
 export interface CueRef {
   scene:Scene;
